@@ -1,0 +1,81 @@
+// server.js
+// Practice 2 - Authentication System
+// Implement Protected Routes with JWT Verification
+
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const bodyParser = require("body-parser");
+
+const app = express();
+app.use(bodyParser.json());
+
+// Secret key for signing JWT tokens
+const SECRET_KEY = "myjwtsecretkey";
+
+// Hardcoded sample user (for demo purposes)
+const user = {
+  username: "admin",
+  password: "password123",
+};
+
+// ✅ LOGIN ROUTE — issues JWT token
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+
+  // Basic validation
+  if (!username || !password) {
+    return res.status(400).json({ message: "Username and password required" });
+  }
+
+  // Check credentials
+  if (username === user.username && password === user.password) {
+    // Generate token (expires in 1 hour)
+    const token = jwt.sign({ username }, SECRET_KEY, { expiresIn: "1h" });
+    return res.json({ message: "Login successful", token });
+  } else {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+});
+
+// ✅ Middleware to verify JWT
+function verifyToken(req, res, next) {
+  const authHeader = req.headers["authorization"];
+
+  // Expect header in format: Bearer <token>
+  if (!authHeader) {
+    return res.status(403).json({ message: "No token provided" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(403).json({ message: "Malformed token" });
+  }
+
+  jwt.verify(token, SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(401).json({ message: "Invalid or expired token" });
+    }
+
+    req.user = decoded; // attach decoded user info to request
+    next();
+  });
+}
+
+// ✅ PROTECTED ROUTE — accessible only with valid token
+app.get("/protected", verifyToken, (req, res) => {
+  res.json({
+    message: `Welcome ${req.user.username}, you have access to protected data!`,
+  });
+});
+
+// ✅ PUBLIC ROUTE — accessible to everyone
+app.get("/", (req, res) => {
+  res.send("Public route: No authentication required.");
+});
+
+// Start server
+const PORT = 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
+});
